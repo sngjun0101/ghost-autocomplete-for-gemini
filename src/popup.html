@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gemini Ghost Autocomplete</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="head">
+      <div>
+        <h1>Gemini Ghost Autocomplete</h1>
+        <p class="sub">Tab 전체 수락 · Ctrl+→ 어절 수락 · Alt+G 수동 실행</p>
+      </div>
+      <label class="switch" title="확장 프로그램 켜기 / 끄기">
+        <input id="enabled" type="checkbox" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="card">
+      <div class="row-between">
+        <label class="label" for="apiKey">AI Studio API 키</label>
+        <button id="toggleKey" type="button" class="link-btn">보기</button>
+      </div>
+      <input id="apiKey" type="password" autocomplete="off" placeholder="AIza..." />
+      <p class="hint">키는 브라우저 로컬 저장소에만 보관됩니다. localhost 사용 시 비워 둘 수 있습니다.</p>
+
+      <label class="label" for="baseUrl">Base URL</label>
+      <input id="baseUrl" type="text" placeholder="https://generativelanguage.googleapis.com/v1beta/openai" />
+
+      <div class="row-between">
+        <label class="label" for="model">모델</label>
+        <button id="fetchModelsBtn" type="button" class="link-btn">모델 불러오기</button>
+      </div>
+      <div class="model-row">
+        <input id="model" type="text" list="modelList" placeholder="gemini-helium" />
+        <datalist id="modelList">
+          <option value="gemini-helium"></option>
+          <option value="gemini-3.5-flash-lite"></option>
+          <option value="gemini-3.1-flash-lite"></option>
+          <option value="gemini-2.5-flash-lite"></option>
+        </datalist>
+        <button id="testBtn" type="button" class="btn">테스트</button>
+      </div>
+      <div id="testResult" class="status" hidden></div>
+
+      <label class="label" for="fallbackModel">백업 모델 (429/503 시 자동 폴백, 선택)</label>
+      <input id="fallbackModel" type="text" list="modelList" placeholder="gemini-3.5-flash-lite" />
+    </section>
+
+    <section class="card grid-2">
+      <div>
+        <label class="label" for="reasoningEffort">추론 강도</label>
+        <select id="reasoningEffort">
+          <option value="minimal">최소 (minimal)</option>
+          <option value="low">낮음 (low)</option>
+          <option value="medium">보통 (medium)</option>
+          <option value="high">높음 (high)</option>
+          <option value="none">끔 (none)</option>
+          <option value="default">모델 기본값</option>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="displayMode">표시 방식</label>
+        <select id="displayMode">
+          <option value="ghost">고스트 텍스트 (Tab)</option>
+          <option value="card">클릭 카드</option>
+          <option value="both">고스트 + 카드</option>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="maxTurns">전달 턴 수</label>
+        <input id="maxTurns" type="number" min="2" max="30" step="1" />
+      </div>
+      <div class="checks">
+        <label class="chk"><input id="autoTrigger" type="checkbox" /> <span>응답 완료 시 자동 생성</span></label>
+        <label class="chk"><input id="showStatusBar" type="checkbox" /> <span>성공 시 하단 상태 바</span></label>
+      </div>
+    </section>
+
+    <details class="card fold">
+      <summary>커스텀 프롬프트 편집</summary>
+      <textarea id="customPrompt" rows="6" placeholder="비워 두면 기본 시스템 프롬프트를 사용합니다."></textarea>
+      <div class="row-between">
+        <button id="resetPromptBtn" type="button" class="link-btn">기본 원문 채우기</button>
+        <button id="clearPromptBtn" type="button" class="link-btn">비우기</button>
+      </div>
+    </details>
+
+    <footer class="foot">
+      <button id="clearCacheBtn" type="button" class="btn btn-quiet">캐시 비우기</button>
+      <button id="saveBtn" type="button" class="btn btn-primary">저장</button>
+    </footer>
+    <div id="saveToast" class="status" hidden></div>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

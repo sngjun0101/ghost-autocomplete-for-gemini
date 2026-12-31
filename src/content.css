@@ -1,0 +1,198 @@
+/* Gemini Codex Autocomplete Overlay & Diagnostic Bar */
+
+[data-gca-ghost-active="1"]::before,
+[data-gca-ghost-active="1"]::after,
+[data-gca-ghost-active="1"]::placeholder,
+[data-gca-ghost-active="1"] .ql-blank::before,
+[data-gca-ghost-active="1"] .ql-blank::after,
+[data-gca-ghost-active="1"] [data-placeholder]::before,
+[data-gca-ghost-active="1"] [data-placeholder]::after,
+[data-gca-ghost-active="1"] [class*="placeholder" i],
+.ql-editor.ql-blank[data-gca-ghost-active="1"]::before {
+  opacity: 0 !important;
+  color: transparent !important;
+}
+
+[data-gca-ph-hidden="1"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+[data-gca-ghost-editor="1"] {
+  min-height: var(--gca-ghost-min-h, auto) !important;
+}
+
+#gca-ghost-overlay {
+  position: fixed;
+  z-index: 2147483000;
+  pointer-events: none;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: rgba(154, 160, 166, 0.72);
+  user-select: none;
+  transition: opacity 0.14s ease;
+}
+
+#gca-ghost-overlay[data-gca-theme="light"] {
+  color: rgba(95, 99, 104, 0.64);
+}
+
+#gca-ghost-overlay .gca-tab-badge {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: rgba(154, 160, 166, 0.18);
+  border: 1px solid rgba(154, 160, 166, 0.34);
+  color: rgba(203, 213, 225, 0.85);
+}
+
+#gca-ghost-overlay[data-gca-theme="light"] .gca-tab-badge {
+  background: rgba(60, 64, 67, 0.08);
+  border-color: rgba(60, 64, 67, 0.22);
+  color: rgba(60, 64, 67, 0.78);
+}
+
+#gca-dock-wrap {
+  position: fixed;
+  z-index: 2147483001;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  pointer-events: auto;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.gca-card {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(30, 31, 34, 0.9);
+  color: #e3e3e3;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.gca-card:hover {
+  background: rgba(44, 46, 52, 0.96);
+  border-color: rgba(138, 180, 248, 0.45);
+}
+
+.gca-card:active {
+  transform: scale(0.995);
+}
+
+#gca-dock-wrap[data-gca-theme="light"] .gca-card {
+  background: rgba(240, 244, 249, 0.95);
+  border-color: rgba(60, 64, 67, 0.14);
+  color: #1f1f1f;
+}
+
+#gca-dock-wrap[data-gca-theme="light"] .gca-card:hover {
+  background: #e8eef6;
+  border-color: rgba(26, 115, 232, 0.4);
+}
+
+.gca-card-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.gca-card-hint {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  opacity: 0.65;
+  padding-top: 2px;
+}
+
+.gca-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(30, 31, 34, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(203, 213, 225, 0.78);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+#gca-dock-wrap[data-gca-theme="light"] .gca-bar {
+  background: rgba(240, 244, 249, 0.92);
+  border-color: rgba(60, 64, 67, 0.12);
+  color: rgba(60, 64, 67, 0.8);
+}
+
+.gca-bar.is-error {
+  border-color: rgba(242, 139, 130, 0.32);
+}
+
+.gca-bar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.gca-bar.is-error .gca-bar-text {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.gca-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.gca-mini-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 2px 7px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.gca-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+#gca-dock-wrap[data-gca-theme="light"] .gca-mini-btn:hover {
+  background: rgba(60, 64, 67, 0.1);
+  color: #111111;
+}
