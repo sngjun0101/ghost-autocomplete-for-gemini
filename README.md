@@ -1,14 +1,15 @@
-# Gemini Ghost Autocomplete
+# Ghost Autocomplete for Gemini
 
-Inline ghost-text next-message autocomplete for `gemini.google.com` and Chrome or Edge PWA desktop windows, powered by any Gemini, OpenAI, Anthropic Claude, OpenRouter, DeepSeek, Groq, or local LLM API you configure.
+Unofficial inline ghost-text next-message autocomplete extension for `gemini.google.com` and Chrome or Edge PWA desktop windows, powered by any Gemini, OpenAI, Anthropic Claude, OpenRouter, DeepSeek, Groq, or local LLM API you configure.
 
-Gemini 웹 공홈과 Chrome 또는 Edge PWA 단독 데스크톱 창에서 빈 입력창 고스트 텍스트와 `Tab` 수락을 제공하는 Manifest V3 확장 프로그램입니다.
+Gemini 웹 공홈과 Chrome 또는 Edge PWA 단독 데스크톱 창에서 빈 입력창 고스트 텍스트와 `Tab` 수락을 제공하는 비공식 Manifest V3 확장 프로그램입니다.
 
 ## Disclaimer and Privacy
 
-- Independent open-source project under the MIT License
+- Independent third-party open-source project under the MIT License
 - Not affiliated with, endorsed by, or sponsored by Google LLC, OpenAI, or Anthropic
-- Your API key is stored only in `chrome.storage.local` and is never sent anywhere except the API Base URL you explicitly configure
+- Google and Gemini are trademarks of Google LLC
+- Your API key is stored only in `chrome.storage.local` and is sent only over `https://` to the API Base URL you explicitly configure, with HTTP redirects disabled (`redirect: 'error'`) and `http://` restricted strictly to `localhost`
 - Requests `https://*/*` plus `localhost` host permissions solely so you can connect any provider or custom relay endpoint
 
 ## Features

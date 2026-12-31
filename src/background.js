@@ -31,6 +31,17 @@ function isLocalhostUrl(rawUrl) {
   }
 }
 
+function validateEndpointUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || '').trim());
+    if (parsed.protocol === 'https:') return { ok: true };
+    if (parsed.protocol === 'http:' && isLocalhostUrl(parsed.href)) return { ok: true };
+    return { ok: false, error: '원격 API 주소는 반드시 https:// 를 사용해야 합니다. (http:// 는 localhost 전용)' };
+  } catch {
+    return { ok: false, error: '유효하지 않은 Base URL 형식입니다.' };
+  }
+}
+
 function buildRequestSpec({ baseUrl, protocol, apiKey, model, effort, systemPrompt, userPrompt, maxTokens, temperature }) {
   const proto = inferProtocol(baseUrl, protocol);
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
@@ -140,6 +151,7 @@ async function fetchJsonWithRetry(spec, signal, apiKey) {
       method: 'POST',
       headers: spec.headers,
       body: JSON.stringify(bodyObj),
+      redirect: 'error',
       signal,
     });
     const raw = await res.text();
@@ -201,7 +213,11 @@ async function fetchJsonWithRetry(spec, signal, apiKey) {
 }
 
 function compactTurnText(text, maxChars = 2400) {
-  let s = String(text || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  let s = String(text || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/<\/?conversation_transcript\b[^>]*>/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   if (!s) return '';
   s = s.replace(/```[\w-]*\n([\s\S]*?)```/g, (full, inner) => {
     const trimmed = String(inner || '').trim();
@@ -271,6 +287,14 @@ async function handleSuggest(payload, senderTabId) {
   const cfg = await loadConfig();
   if (!cfg.enabled) {
     return { ok: false, reason: 'disabled', debugInfo: { detail: '확장 프로그램이 꺼져 있음' } };
+  }
+  const urlCheck = validateEndpointUrl(cfg.baseUrl);
+  if (!urlCheck.ok) {
+    return {
+      ok: false,
+      reason: 'insecure-url',
+      debugInfo: { model: cfg.model, effort: cfg.reasoningEffort, stage: 'config', detail: urlCheck.error },
+    };
   }
   if (!cfg.apiKey && !isLocalhostUrl(cfg.baseUrl)) {
     return {
@@ -434,6 +458,8 @@ async function handleSuggest(payload, senderTabId) {
 
 async function handleTestConnection(draftCfg) {
   const cfg = normalizeConfig(draftCfg);
+  const urlCheck = validateEndpointUrl(cfg.baseUrl);
+  if (!urlCheck.ok) return { ok: false, error: urlCheck.error };
   if (!cfg.apiKey && !isLocalhostUrl(cfg.baseUrl)) {
     return { ok: false, error: 'API 키를 입력해 주십시오.' };
   }
@@ -470,6 +496,8 @@ async function handleTestConnection(draftCfg) {
 
 async function handleFetchModels(draftCfg) {
   const cfg = normalizeConfig(draftCfg);
+  const urlCheck = validateEndpointUrl(cfg.baseUrl);
+  if (!urlCheck.ok) return { ok: false, error: urlCheck.error };
   if (!cfg.apiKey && !isLocalhostUrl(cfg.baseUrl)) {
     return { ok: false, error: 'API 키를 먼저 입력해 주십시오.' };
   }
@@ -498,7 +526,7 @@ async function handleFetchModels(draftCfg) {
   }
 
   try {
-    const res = await fetch(url, { headers });
+    const res = await fetch(url, { headers, redirect: 'error' });
     const raw = await res.text();
     if (!res.ok) {
       return { ok: false, error: `HTTP ${res.status}: ${redactSecret(raw.slice(0, 140), cfg.apiKey)}` };
@@ -522,13 +550,19 @@ async function handleFetchModels(draftCfg) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (sender?.id !== chrome.runtime.id) return false;
   const type = msg?.type;
+  const isGeminiTab = Boolean(sender?.tab && typeof sender?.url === 'string' && sender.url.startsWith('https://gemini.google.com/'));
+  const isExtensionPage = !sender?.tab;
+
   if (type === 'GCA_SUGGEST') {
-    handleSuggest(msg.payload || {}, sender?.tab?.id).then(sendResponse);
+    if (!isGeminiTab) return false;
+    handleSuggest(msg.payload || {}, sender.tab.id).then(sendResponse);
     return true;
   }
   if (type === 'GCA_CANCEL') {
-    const tabKey = String(sender?.tab?.id ?? 'default');
+    if (!isGeminiTab) return false;
+    const tabKey = String(sender.tab.id ?? 'default');
     try {
       inflightByTab.get(tabKey)?.abort();
     } catch {}
@@ -537,14 +571,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
   if (type === 'GCA_TEST') {
+    if (!isExtensionPage) return false;
     handleTestConnection(msg.payload || {}).then(sendResponse);
     return true;
   }
   if (type === 'GCA_FETCH_MODELS') {
+    if (!isExtensionPage) return false;
     handleFetchModels(msg.payload || {}).then(sendResponse);
     return true;
   }
   if (type === 'GCA_CLEAR_CACHE') {
+    if (!isExtensionPage) return false;
     memCache.clear();
     sendResponse({ ok: true });
     return false;
