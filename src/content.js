@@ -10,7 +10,6 @@
     enabled: true,
     autoTrigger: true,
     displayMode: 'ghost',
-    showStatusBar: true,
     model: 'gemini-helium',
     reasoningEffort: 'low',
     maxTurns: 12,
@@ -505,9 +504,8 @@
     const showErrorBar = Boolean(state.debugNote) && !state.dismissed;
     const showLoadingBar = state.loading;
     const showPartialBar = Boolean(state.partialRemaining) && !state.dismissed;
-    const showSuccessBar = cfg.showStatusBar && Boolean(state.suggestion) && !state.dismissed;
 
-    if (!showCard && !showErrorBar && !showLoadingBar && !showPartialBar && !showSuccessBar) {
+    if (!showCard && !showErrorBar && !showLoadingBar && !showPartialBar) {
       removeDockWrap();
       return;
     }
@@ -541,7 +539,7 @@
       wrap.appendChild(btn);
     }
 
-    if (showLoadingBar || showErrorBar || showPartialBar || showSuccessBar) {
+    if (showLoadingBar || showErrorBar || showPartialBar) {
       const bar = document.createElement('div');
       bar.className = showErrorBar ? 'gca-bar is-error' : 'gca-bar';
 
@@ -551,10 +549,8 @@
         txt.textContent = `[AutoComplete · ${cfg.model} · ${cfg.reasoningEffort}] 다음 입력 예측 중...`;
       } else if (showErrorBar) {
         txt.textContent = state.debugNote;
-      } else if (showPartialBar) {
-        txt.textContent = `[남은 제안 · Ctrl+→ 어절 / Tab 전체] ${state.partialRemaining}`;
       } else {
-        txt.textContent = `[${state.metaLabel || `${cfg.model} · ${cfg.reasoningEffort}`}] Tab 전체 · Ctrl+→ 어절 · Alt+G 재생성`;
+        txt.textContent = `[남은 제안 · Ctrl+→ 어절 / Tab 전체] ${state.partialRemaining}`;
       }
 
       const acts = document.createElement('span');
@@ -574,7 +570,7 @@
         return b;
       };
 
-      if ((showSuccessBar && !showCard) || showPartialBar) {
+      if (showPartialBar) {
         acts.appendChild(mkBtn('적용', '나머지 전체 적용 (Tab)', () => acceptSuggestion()));
       }
       if (!showLoadingBar) {

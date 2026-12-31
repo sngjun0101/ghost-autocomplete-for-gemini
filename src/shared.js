@@ -9,7 +9,83 @@ export const ALLOWED_EFFORTS = Object.freeze([
   'default',
 ]);
 
+export const ALLOWED_PROTOCOLS = Object.freeze(['auto', 'openai-compat', 'gemini', 'anthropic']);
 export const ALLOWED_DISPLAY_MODES = Object.freeze(['ghost', 'card', 'both']);
+
+export const PROVIDER_PRESETS = Object.freeze({
+  'gemini-openai': {
+    label: 'Google AI Studio (OpenAI 호환 · 추천)',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    protocol: 'openai-compat',
+    model: 'gemini-helium',
+    fallbackModel: 'gemini-3.5-flash-lite',
+    effort: 'low',
+  },
+  'gemini-native': {
+    label: 'Google AI Studio (Gemini 네이티브)',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    protocol: 'gemini',
+    model: 'gemini-helium',
+    fallbackModel: 'gemini-3.5-flash-lite',
+    effort: 'low',
+  },
+  openai: {
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    protocol: 'openai-compat',
+    model: 'gpt-4.1-mini',
+    fallbackModel: 'gpt-4o-mini',
+    effort: 'default',
+  },
+  anthropic: {
+    label: 'Anthropic (Claude)',
+    baseUrl: 'https://api.anthropic.com/v1',
+    protocol: 'anthropic',
+    model: 'claude-haiku-4-5',
+    fallbackModel: '',
+    effort: 'default',
+  },
+  openrouter: {
+    label: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    protocol: 'openai-compat',
+    model: 'google/gemini-2.5-flash-lite',
+    fallbackModel: '',
+    effort: 'low',
+  },
+  deepseek: {
+    label: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    protocol: 'openai-compat',
+    model: 'deepseek-chat',
+    fallbackModel: '',
+    effort: 'default',
+  },
+  groq: {
+    label: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    protocol: 'openai-compat',
+    model: 'llama-3.3-70b-versatile',
+    fallbackModel: '',
+    effort: 'default',
+  },
+  ollama: {
+    label: 'Ollama (로컬)',
+    baseUrl: 'http://localhost:11434/v1',
+    protocol: 'openai-compat',
+    model: 'qwen2.5:7b',
+    fallbackModel: '',
+    effort: 'default',
+  },
+  lmstudio: {
+    label: 'LM Studio (로컬)',
+    baseUrl: 'http://localhost:1234/v1',
+    protocol: 'openai-compat',
+    model: 'local-model',
+    fallbackModel: '',
+    effort: 'default',
+  },
+});
 
 export const DEFAULT_SYSTEM_PROMPT = [
   "This is a system-generated request to predict the user's next message, not a message written by the user.",
@@ -37,11 +113,11 @@ export const DEFAULT_CONFIG = Object.freeze({
   autoTrigger: true,
   apiKey: '',
   baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  protocol: 'auto',
   model: 'gemini-helium',
   fallbackModel: 'gemini-3.5-flash-lite',
   reasoningEffort: 'low',
   displayMode: 'ghost',
-  showStatusBar: true,
   maxTurns: 12,
   maxTotalChars: 16000,
   customPrompt: '',
@@ -50,6 +126,11 @@ export const DEFAULT_CONFIG = Object.freeze({
 export function normalizeEffort(raw) {
   const v = String(raw || '').trim().toLowerCase();
   return ALLOWED_EFFORTS.includes(v) ? v : 'low';
+}
+
+export function normalizeProtocol(raw) {
+  const v = String(raw || '').trim().toLowerCase();
+  return ALLOWED_PROTOCOLS.includes(v) ? v : 'auto';
 }
 
 export function normalizeDisplayMode(raw) {
@@ -75,6 +156,7 @@ export function normalizeConfig(raw = {}) {
     autoTrigger: src.autoTrigger === undefined ? DEFAULT_CONFIG.autoTrigger : Boolean(src.autoTrigger),
     apiKey: typeof src.apiKey === 'string' ? src.apiKey.trim() : '',
     baseUrl: normalizeBaseUrl(src.baseUrl || DEFAULT_CONFIG.baseUrl),
+    protocol: normalizeProtocol(src.protocol),
     model: typeof src.model === 'string' && src.model.trim() ? src.model.trim() : DEFAULT_CONFIG.model,
     fallbackModel:
       src.fallbackModel === undefined
@@ -84,17 +166,21 @@ export function normalizeConfig(raw = {}) {
           : '',
     reasoningEffort: normalizeEffort(src.reasoningEffort),
     displayMode: normalizeDisplayMode(src.displayMode),
-    showStatusBar: src.showStatusBar === undefined ? DEFAULT_CONFIG.showStatusBar : Boolean(src.showStatusBar),
     maxTurns: Number.isFinite(turns) ? Math.max(2, Math.min(30, Math.round(turns))) : DEFAULT_CONFIG.maxTurns,
     maxTotalChars: Number.isFinite(chars) ? Math.max(2000, Math.min(60000, Math.round(chars))) : DEFAULT_CONFIG.maxTotalChars,
     customPrompt: typeof src.customPrompt === 'string' ? src.customPrompt.trim() : '',
   };
 }
 
-export function inferProtocol(baseUrl) {
+export function inferProtocol(baseUrl, explicit = 'auto') {
+  const p = normalizeProtocol(explicit);
+  if (p !== 'auto') return p;
   const u = String(baseUrl || '').trim().toLowerCase();
   try {
     const parsed = new URL(u);
+    if (parsed.hostname === 'api.anthropic.com' || /\/messages$/i.test(parsed.pathname)) {
+      return 'anthropic';
+    }
     if (parsed.hostname === 'generativelanguage.googleapis.com' && !/\/openai(?:\/|$)/i.test(parsed.pathname)) {
       return 'gemini';
     }
@@ -112,7 +198,11 @@ export function redactSecret(text, apiKey = '') {
       if (enc !== key && enc.length >= 4) out = out.split(enc).join('***');
     } catch {}
   }
-  return out.replace(/AIza[0-9A-Za-z_-]{20,}/g, 'AIza***').replace(/sk-[0-9A-Za-z_-]{10,}/g, 'sk-***');
+  return out
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, 'AIza***')
+    .replace(/sk-ant-[0-9A-Za-z_-]{10,}/g, 'sk-ant-***')
+    .replace(/sk-[0-9A-Za-z_-]{10,}/g, 'sk-***')
+    .replace(/gsk_[0-9A-Za-z_-]{10,}/g, 'gsk_***');
 }
 
 export function detectConversationLang(turns = [], fallback = 'Korean') {

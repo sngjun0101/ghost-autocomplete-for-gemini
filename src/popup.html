@@ -11,7 +11,7 @@
     <header class="head">
       <div>
         <h1>Gemini Ghost Autocomplete</h1>
-        <p class="sub">Tab 전체 수락 · Ctrl+→ 어절 수락 · Alt+G 수동 실행</p>
+        <p class="sub">Tab 전체 수락 · Ctrl+→ 어절 수락 · Alt+G 재생성</p>
       </div>
       <label class="switch" title="확장 프로그램 켜기 / 끄기">
         <input id="enabled" type="checkbox" />
@@ -20,11 +20,38 @@
     </header>
 
     <section class="card">
+      <div class="grid-2">
+        <div>
+          <label class="label" for="providerPreset">프로바이더 프리셋</label>
+          <select id="providerPreset">
+            <option value="">직접 입력 / 유지</option>
+            <option value="gemini-openai">Google AI Studio (OpenAI 호환)</option>
+            <option value="gemini-native">Google AI Studio (네이티브)</option>
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="groq">Groq</option>
+            <option value="ollama">Ollama (로컬)</option>
+            <option value="lmstudio">LM Studio (로컬)</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="protocol">API 프로토콜</label>
+          <select id="protocol">
+            <option value="auto">자동 감지</option>
+            <option value="openai-compat">OpenAI 호환</option>
+            <option value="gemini">Gemini 네이티브</option>
+            <option value="anthropic">Anthropic</option>
+          </select>
+        </div>
+      </div>
+
       <div class="row-between">
-        <label class="label" for="apiKey">AI Studio API 키</label>
+        <label class="label" for="apiKey">API 키</label>
         <button id="toggleKey" type="button" class="link-btn">보기</button>
       </div>
-      <input id="apiKey" type="password" autocomplete="off" placeholder="AIza..." />
+      <input id="apiKey" type="password" autocomplete="off" placeholder="AIza... / sk-... / sk-ant-..." />
       <p class="hint">키는 브라우저 로컬 저장소에만 보관됩니다. localhost 사용 시 비워 둘 수 있습니다.</p>
 
       <label class="label" for="baseUrl">Base URL</label>
@@ -40,7 +67,13 @@
           <option value="gemini-helium"></option>
           <option value="gemini-3.5-flash-lite"></option>
           <option value="gemini-3.1-flash-lite"></option>
+          <option value="gemini-2.5-flash"></option>
           <option value="gemini-2.5-flash-lite"></option>
+          <option value="gemini-2.5-pro"></option>
+          <option value="gpt-4.1-mini"></option>
+          <option value="gpt-4o-mini"></option>
+          <option value="claude-haiku-4-5"></option>
+          <option value="deepseek-chat"></option>
         </datalist>
         <button id="testBtn" type="button" class="btn">테스트</button>
       </div>
@@ -76,7 +109,6 @@
       </div>
       <div class="checks">
         <label class="chk"><input id="autoTrigger" type="checkbox" /> <span>응답 완료 시 자동 생성</span></label>
-        <label class="chk"><input id="showStatusBar" type="checkbox" /> <span>성공 시 하단 상태 바</span></label>
       </div>
     </section>
 

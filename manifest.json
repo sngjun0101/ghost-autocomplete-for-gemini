@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Gemini Ghost Autocomplete",
-  "version": "1.0.0",
-  "description": "Inline ghost-text next-message autocomplete for Gemini web and Chrome/Edge PWA using your own AI Studio or local LLM API.",
+  "version": "1.1.0",
+  "description": "Inline ghost-text next-message autocomplete for Gemini web and Chrome/Edge PWA using Gemini, OpenAI, Anthropic, OpenRouter, or local LLMs.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -12,7 +12,7 @@
     "storage"
   ],
   "host_permissions": [
-    "https://generativelanguage.googleapis.com/*",
+    "https://*/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
   ],

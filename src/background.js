@@ -14,8 +14,8 @@ const memCache = new Map();
 const MAX_CACHE = 32;
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
-const FAST_MODEL_RE = /(?:helium|flash-lite|flash|mini|nano|haiku|lite)/i;
-const NON_CHAT_MODEL_RE = /(?:embedding|rerank|moderation|whisper|tts|transcribe|imagen|veo|sora|lyria|aqa|native-audio|computer-use|robotics|nano-banana|-image(?:-|$)|-live(?:-|$))/i;
+const FAST_MODEL_RE = /(?:helium|flash-lite|flash|mini|nano|haiku|lite|deepseek-chat)/i;
+const NON_CHAT_MODEL_RE = /(?:embedding|rerank|moderation|whisper|tts|transcribe|imagen|veo|sora|lyria|aqa|native-audio|computer-use|robotics|nano-banana|-image(?:-|$)|-live(?:-|$)|babbage|davinci)/i;
 
 async function loadConfig() {
   const stored = await chrome.storage.local.get(STORAGE_KEY);
@@ -31,9 +31,28 @@ function isLocalhostUrl(rawUrl) {
   }
 }
 
-function buildRequestSpec({ baseUrl, apiKey, model, effort, systemPrompt, userPrompt, maxTokens, temperature }) {
-  const proto = inferProtocol(baseUrl);
+function buildRequestSpec({ baseUrl, protocol, apiKey, model, effort, systemPrompt, userPrompt, maxTokens, temperature }) {
+  const proto = inferProtocol(baseUrl, protocol);
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+
+  if (proto === 'anthropic') {
+    headers['anthropic-version'] = '2023-06-01';
+    headers['anthropic-dangerous-direct-browser-access'] = 'true';
+    if (apiKey) headers['x-api-key'] = apiKey;
+    const url = /\/messages$/i.test(baseUrl)
+      ? baseUrl
+      : /\/v\d+(?:alpha|beta)?$/i.test(baseUrl)
+        ? `${baseUrl}/messages`
+        : `${baseUrl}/v1/messages`;
+    const body = {
+      model,
+      max_tokens: maxTokens,
+      temperature,
+      ...(systemPrompt ? { system: systemPrompt } : {}),
+      messages: [{ role: 'user', content: userPrompt }],
+    };
+    return { proto, url, headers, body };
+  }
 
   if (proto === 'gemini') {
     if (apiKey) headers['x-goog-api-key'] = apiKey;
@@ -78,6 +97,16 @@ function extractModelOutput(json, proto) {
   if (!json || typeof json !== 'object') {
     return { text: '', finishReason: '', truncated: false, blocked: false, blockReason: '' };
   }
+  if (proto === 'anthropic' || (Array.isArray(json.content) && !Array.isArray(json.choices))) {
+    const blocks = Array.isArray(json.content) ? json.content : [];
+    const text = blocks
+      .filter((b) => b && (b.type === 'text' || (b.type === undefined && typeof b.text === 'string')))
+      .map((b) => b.text || '')
+      .join('');
+    const finishReason = String(json.stop_reason || '');
+    const blocked = finishReason === 'refusal';
+    return { text, finishReason, truncated: finishReason === 'max_tokens', blocked, blockReason: blocked ? finishReason : '' };
+  }
   if (proto === 'gemini' || Array.isArray(json.candidates)) {
     const c = Array.isArray(json.candidates) ? json.candidates[0] : null;
     const parts = Array.isArray(c?.content?.parts) ? c.content.parts : [];
@@ -117,18 +146,41 @@ async function fetchJsonWithRetry(spec, signal, apiKey) {
     return { ok: res.ok, status: res.status, raw };
   };
 
-  let resp = await send(spec.body);
-  if (!resp.ok && (resp.status === 400 || resp.status === 422)) {
+  let curBody = spec.body;
+  let resp = await send(curBody);
+
+  for (let attempt = 0; attempt < 2 && !resp.ok && (resp.status === 400 || resp.status === 422); attempt++) {
     const errLower = resp.raw.toLowerCase();
-    if (spec.proto === 'gemini' && spec.body?.generationConfig?.thinkingConfig && /thinking/i.test(errLower)) {
-      const stripped = structuredClone(spec.body);
-      delete stripped.generationConfig.thinkingConfig;
-      resp = await send(stripped);
-    } else if (spec.proto === 'openai-compat' && spec.body?.reasoning_effort && /reasoning_effort|thinking|unknown|unrecognized/i.test(errLower)) {
-      const stripped = structuredClone(spec.body);
-      delete stripped.reasoning_effort;
-      resp = await send(stripped);
+    const next = structuredClone(curBody);
+    let changed = false;
+
+    if (spec.proto === 'gemini' && next?.generationConfig?.thinkingConfig && /thinking/i.test(errLower)) {
+      delete next.generationConfig.thinkingConfig;
+      changed = true;
     }
+    if (spec.proto === 'openai-compat') {
+      if (next.max_tokens !== undefined && /max_completion_tokens|unsupported.*max_tokens/i.test(errLower)) {
+        next.max_completion_tokens = next.max_tokens;
+        delete next.max_tokens;
+        changed = true;
+      }
+      if (next.reasoning_effort !== undefined && /reasoning_effort|thinking|unknown|unrecognized|unsupported/i.test(errLower)) {
+        delete next.reasoning_effort;
+        changed = true;
+      }
+      if (next.temperature !== undefined && /temperature/i.test(errLower)) {
+        delete next.temperature;
+        changed = true;
+      }
+    }
+    if (spec.proto === 'anthropic' && next.temperature !== undefined && /temperature/i.test(errLower)) {
+      delete next.temperature;
+      changed = true;
+    }
+
+    if (!changed) break;
+    curBody = next;
+    resp = await send(curBody);
   }
 
   if (!resp.ok) {
@@ -196,7 +248,7 @@ function sanitizeTurns(rawTurns, maxTurns, maxTotalChars) {
 
 function makeCacheKey(turns, cfg) {
   const tail = turns.map((t) => `${t.role[0]}:${t.text.length}:${t.text.slice(-64)}`).join('|');
-  return `${cfg.baseUrl}|${cfg.model}|${cfg.reasoningEffort}|${cfg.customPrompt.length}|${tail}`;
+  return `${cfg.baseUrl}|${cfg.protocol}|${cfg.model}|${cfg.reasoningEffort}|${cfg.customPrompt.length}|${tail}`;
 }
 
 function getCache(key) {
@@ -228,7 +280,7 @@ async function handleSuggest(payload, senderTabId) {
         model: cfg.model,
         effort: cfg.reasoningEffort,
         stage: 'config',
-        detail: '확장 팝업에서 AI Studio API 키를 먼저 입력해야 함',
+        detail: '확장 팝업에서 API 키를 먼저 입력해야 함',
       },
     };
   }
@@ -285,6 +337,7 @@ async function handleSuggest(payload, senderTabId) {
     const callModel = async (targetModel) => {
       const spec = buildRequestSpec({
         baseUrl: cfg.baseUrl,
+        protocol: cfg.protocol,
         apiKey: cfg.apiKey,
         model: targetModel,
         effort: cfg.reasoningEffort,
@@ -390,6 +443,7 @@ async function handleTestConnection(draftCfg) {
   try {
     const spec = buildRequestSpec({
       baseUrl: cfg.baseUrl,
+      protocol: cfg.protocol,
       apiKey: cfg.apiKey,
       model: cfg.model,
       effort: cfg.reasoningEffort,
@@ -406,7 +460,7 @@ async function handleTestConnection(draftCfg) {
     if (!reply) {
       return { ok: false, latencyMs, error: `빈 응답 (finishReason: ${out.finishReason || 'unknown'})` };
     }
-    return { ok: true, latencyMs, reply, model: cfg.model, effort: cfg.reasoningEffort };
+    return { ok: true, latencyMs, reply, model: cfg.model, effort: cfg.reasoningEffort, proto: spec.proto };
   } catch (err) {
     return { ok: false, latencyMs: Math.max(0, Date.now() - t0), error: redactSecret(String(err?.message || '연결 실패'), cfg.apiKey) };
   } finally {
@@ -419,10 +473,19 @@ async function handleFetchModels(draftCfg) {
   if (!cfg.apiKey && !isLocalhostUrl(cfg.baseUrl)) {
     return { ok: false, error: 'API 키를 먼저 입력해 주십시오.' };
   }
-  const proto = inferProtocol(cfg.baseUrl);
+  const proto = inferProtocol(cfg.baseUrl, cfg.protocol);
   const headers = { Accept: 'application/json' };
   let url = '';
-  if (proto === 'gemini') {
+  if (proto === 'anthropic') {
+    headers['anthropic-version'] = '2023-06-01';
+    headers['anthropic-dangerous-direct-browser-access'] = 'true';
+    if (cfg.apiKey) headers['x-api-key'] = cfg.apiKey;
+    url = /\/models$/i.test(cfg.baseUrl)
+      ? cfg.baseUrl
+      : /\/v\d+(?:alpha|beta)?$/i.test(cfg.baseUrl)
+        ? `${cfg.baseUrl}/models`
+        : `${cfg.baseUrl}/v1/models`;
+  } else if (proto === 'gemini') {
     if (cfg.apiKey) headers['x-goog-api-key'] = cfg.apiKey;
     url = /\/models$/i.test(cfg.baseUrl)
       ? cfg.baseUrl
@@ -444,7 +507,7 @@ async function handleFetchModels(draftCfg) {
     const list = Array.isArray(data?.data)
       ? data.data.map((m) => String(m?.id || '').replace(/^models\//i, ''))
       : Array.isArray(data?.models)
-        ? data.models.map((m) => String(m?.name || '').replace(/^models\//i, ''))
+        ? data.models.map((m) => String(m?.name || m?.id || '').replace(/^models\//i, ''))
         : [];
     const uniq = [...new Set(list.filter((id) => id && !NON_CHAT_MODEL_RE.test(id)))];
     uniq.sort((a, b) => {

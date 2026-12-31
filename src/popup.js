@@ -1,6 +1,7 @@
 import {
   DEFAULT_CONFIG,
   DEFAULT_SYSTEM_PROMPT,
+  PROVIDER_PRESETS,
   STORAGE_KEY,
   normalizeConfig,
 } from './shared.js';
@@ -9,6 +10,8 @@ const $ = (id) => document.getElementById(id);
 
 const els = {
   enabled: $('enabled'),
+  providerPreset: $('providerPreset'),
+  protocol: $('protocol'),
   apiKey: $('apiKey'),
   toggleKey: $('toggleKey'),
   baseUrl: $('baseUrl'),
@@ -22,7 +25,6 @@ const els = {
   displayMode: $('displayMode'),
   maxTurns: $('maxTurns'),
   autoTrigger: $('autoTrigger'),
-  showStatusBar: $('showStatusBar'),
   customPrompt: $('customPrompt'),
   resetPromptBtn: $('resetPromptBtn'),
   clearPromptBtn: $('clearPromptBtn'),
@@ -43,11 +45,11 @@ function readFormConfig() {
     autoTrigger: els.autoTrigger.checked,
     apiKey: els.apiKey.value,
     baseUrl: els.baseUrl.value,
+    protocol: els.protocol.value,
     model: els.model.value,
     fallbackModel: els.fallbackModel.value,
     reasoningEffort: els.reasoningEffort.value,
     displayMode: els.displayMode.value,
-    showStatusBar: els.showStatusBar.checked,
     maxTurns: els.maxTurns.value,
     customPrompt: els.customPrompt.value,
   });
@@ -58,11 +60,11 @@ function fillForm(cfg) {
   els.autoTrigger.checked = cfg.autoTrigger;
   els.apiKey.value = cfg.apiKey;
   els.baseUrl.value = cfg.baseUrl;
+  els.protocol.value = cfg.protocol;
   els.model.value = cfg.model;
   els.fallbackModel.value = cfg.fallbackModel;
   els.reasoningEffort.value = cfg.reasoningEffort;
   els.displayMode.value = cfg.displayMode;
-  els.showStatusBar.checked = cfg.showStatusBar;
   els.maxTurns.value = String(cfg.maxTurns);
   els.customPrompt.value = cfg.customPrompt;
 }
@@ -72,6 +74,17 @@ async function init() {
   const cfg = normalizeConfig(stored?.[STORAGE_KEY] || DEFAULT_CONFIG);
   fillForm(cfg);
 }
+
+els.providerPreset.addEventListener('change', () => {
+  const preset = PROVIDER_PRESETS[els.providerPreset.value];
+  if (!preset) return;
+  els.baseUrl.value = preset.baseUrl;
+  els.protocol.value = preset.protocol;
+  els.model.value = preset.model;
+  els.fallbackModel.value = preset.fallbackModel;
+  els.reasoningEffort.value = preset.effort;
+  showBox(els.testResult, `${preset.label} 프리셋을 채웠습니다. API 키 확인 후 저장하십시오.`);
+});
 
 els.toggleKey.addEventListener('click', () => {
   const nextType = els.apiKey.type === 'password' ? 'text' : 'password';
@@ -116,7 +129,7 @@ els.testBtn.addEventListener('click', async () => {
   try {
     const res = await chrome.runtime.sendMessage({ type: 'GCA_TEST', payload: readFormConfig() });
     if (res?.ok) {
-      showBox(els.testResult, `정상 응답 (${(res.latencyMs / 1000).toFixed(1)}s · ${res.model} · ${res.effort}): ${res.reply}`, 'ok');
+      showBox(els.testResult, `정상 응답 (${(res.latencyMs / 1000).toFixed(1)}s · ${res.model} · ${res.proto}): ${res.reply}`, 'ok');
     } else {
       showBox(els.testResult, res?.error || '연결 실패', 'err');
     }
